@@ -1,16 +1,21 @@
+import sys
 from pathlib import Path
 
-from agent import CustomerIntelligenceAgent
-from customer_manager import CustomerManager
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if __package__ in (None, "") and str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
-DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "customers.json"
+from src.agent import CustomerIntelligenceAgent
+from src.customer_manager import CustomerManager
+
+DEMO_DATA_FILE = PROJECT_ROOT / "data" / "demo_customers.json"
 
 
 def main() -> None:
-    if DATA_FILE.exists():
-        DATA_FILE.unlink()
+    if DEMO_DATA_FILE.exists():
+        DEMO_DATA_FILE.unlink()
 
-    manager = CustomerManager(storage_path=DATA_FILE)
+    manager = CustomerManager(storage_path=DEMO_DATA_FILE)
     manager.add_client("Ahmed", "ahmed@example.com", "Bonjour, où en est ma livraison ?")
     manager.add_client("Sara", "sara@example.com", "Je souhaite un remboursement.")
     manager.add_client("Youssef", "youssef@example.com", "Mon produit est arrivé endommagé.")
@@ -36,7 +41,7 @@ def main() -> None:
         print(f"  -> Réponse : {res.suggested_reply}")
 
     print("\n=== État persisté après intervention de l'agent ===")
-    reloaded = CustomerManager(storage_path=DATA_FILE)
+    reloaded = CustomerManager(storage_path=DEMO_DATA_FILE)
     reloaded.display_clients()
 
     stats = reloaded.get_customer_statistics()

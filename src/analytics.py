@@ -4,8 +4,8 @@ import csv
 from pathlib import Path
 from typing import Any
 
-from agent import AnalysisResult
-from customer_manager import CustomerManager
+from src.agent import AnalysisResult
+from src.customer_manager import CustomerManager
 
 
 class AnalyticsReporter:

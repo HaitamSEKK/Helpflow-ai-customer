@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from models import VALID_STATUSES, Customer
-from storage import load_customers, save_customers
+from src.models import VALID_STATUSES, Customer
+from src.storage import load_customers, save_customers
 
 
 class CustomerManager:

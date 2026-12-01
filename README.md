@@ -13,7 +13,7 @@ Conçu pour allier la puissance d'un **LLM cloud (Groq API)** à la robustesse d
 
 ## Table des matières
 
-- [AI Customer Intelligence Agent](#helpflow-ai-customer)
+- [HelpFlow AI Customer — Support Client & Analytique Décisionnelle](#helpflow-ai-customer--support-client--analytique-décisionnelle)
   - [Table des matières](#table-des-matières)
   - [Architecture \& Flux de données](#architecture--flux-de-données)
   - [Structure du dépôt](#structure-du-dépôt)
@@ -72,16 +72,19 @@ helpflow-ai-customer/
 ├── data/
 │   └── customers.json          # Base de données persistante (sauvegarde atomique)
 ├── src/
+│   ├── __init__.py             # Marqueur de package Python
 │   ├── models.py               # Entité Customer et validation des invariants métier
-│   ├── storage.py              # Couche d'accès et sérialisation JSON
+│   ├── storage.py              # Couche d'accès et sérialisation JSON atomique (os.replace)
 │   ├── customer_manager.py     # Opérations CRUD, filtrage par statut et métriques
-│   ├── agent.py                # Agent IA hybride (LLM Groq + Fallback NLP + HITL)
+│   ├── agent.py                # Agent IA hybride (LLM Groq validé + Fallback NLP + HITL)
 │   ├── analytics.py            # Calcul des KPIs et export analytique CSV (UTF-8 BOM)
-│   ├── cli.py                  # Console interactive en ligne de commande
-│   └── main.py                 # Point d'entrée d'orchestration du pipeline
+│   ├── cli.py                  # Console interactive avec persistance JSON intégrée
+│   └── main.py                 # Démonstration isolée du pipeline (data/demo_customers.json)
 ├── tests/
-│   ├── test_agent.py           # Tests unitaires de l'agent hybride et du garde-fou HITL
-│   └── test_analytics.py       # Tests unitaires des KPIs et de l'export CSV
+│   ├── test_agent.py           # Tests unitaires de l'agent hybride, validation LLM et HITL
+│   ├── test_analytics.py       # Tests unitaires des KPIs et de l'export CSV
+│   └── test_models_and_storage.py # Tests validation Customer, persistance atomique et CRUD
+├── .env.example
 ├── .gitignore
 └── README.md
 ```
@@ -118,7 +121,7 @@ helpflow-ai-customer/
    ```
 
 2. **Configurer la clé API Groq** *(optionnel — sans clé, l'agent bascule automatiquement sur le moteur heuristique local)* :
-   Créer un fichier `.env` à la racine du projet :
+   Copier `.env.example` vers `.env` à la racine du projet :
    ```env
    GROQ_API_KEY=votre_cle_api_groq
    ```
@@ -129,8 +132,10 @@ helpflow-ai-customer/
 
 ### Mode Console Interactive (CLI)
 ```bash
-python src/cli.py
+python -m src.cli
 ```
+*(Également exécutable via `python src/cli.py` ; les données sont persistées automatiquement dans `data/customers.json`.)*
+
 Le menu interactif propose 5 actions :
 1. **Lister les tickets** (`all` / `pending` / `resolved`).
 2. **Créer un nouveau ticket client** avec validation des données (`Customer`).
@@ -138,9 +143,9 @@ Le menu interactif propose 5 actions :
 4. **Valider manuellement un ticket escaladé (HITL)** et le clôturer en `resolved`.
 5. **Afficher les KPIs & exporter le rapport CSV** (`data/report.csv`).
 
-### Mode Pipeline Automatisé
+### Mode Pipeline Automatisé (démo isolée)
 ```bash
-python src/main.py
+python -m src.main
 ```
 
 ---

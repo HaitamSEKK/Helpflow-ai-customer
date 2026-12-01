@@ -1,8 +1,18 @@
 from __future__ import annotations
 
-from agent import AnalysisResult, CustomerIntelligenceAgent
-from analytics import AnalyticsReporter
-from customer_manager import CustomerManager
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if __package__ in (None, "") and str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.agent import AnalysisResult, CustomerIntelligenceAgent
+from src.analytics import AnalyticsReporter
+from src.customer_manager import CustomerManager
+
+DEFAULT_DATA_FILE = PROJECT_ROOT / "data" / "customers.json"
+DEFAULT_REPORT_FILE = PROJECT_ROOT / "data" / "report.csv"
 
 
 class CustomerSupportCLI:
@@ -12,10 +22,12 @@ class CustomerSupportCLI:
         self,
         manager: CustomerManager | None = None,
         agent: CustomerIntelligenceAgent | None = None,
+        report_path: str | Path = DEFAULT_REPORT_FILE,
     ) -> None:
-        self.manager = manager or CustomerManager()
+        self.manager = manager or CustomerManager(storage_path=DEFAULT_DATA_FILE)
         self.agent = agent or CustomerIntelligenceAgent()
         self.reporter = AnalyticsReporter(self.manager)
+        self.report_path = Path(report_path)
         self.last_analyses: list[AnalysisResult] = []
 
     def display_menu(self) -> None:
@@ -82,7 +94,7 @@ class CustomerSupportCLI:
 
     def handle_export_analytics(self) -> None:
         kpis = self.reporter.compute_kpis(self.last_analyses)
-        csv_path = self.reporter.export_csv("data/report.csv", self.last_analyses)
+        csv_path = self.reporter.export_csv(self.report_path, self.last_analyses)
         print("\n--- Indicateurs Clés (KPI) ---")
         print(f"Total tickets       : {kpis['total_clients']}")
         print(f"Tickets résolus     : {kpis['resolved_clients']} ({kpis['resolution_rate_pct']}%)")

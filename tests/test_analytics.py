@@ -1,14 +1,11 @@
 import csv
-import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-
-from agent import CustomerIntelligenceAgent
-from analytics import AnalyticsReporter
-from customer_manager import CustomerManager
+from src.agent import CustomerIntelligenceAgent
+from src.analytics import AnalyticsReporter
+from src.customer_manager import CustomerManager
 
 
 class TestAnalyticsReporter(unittest.TestCase):

@@ -3,4 +3,5 @@ __pycache__/
 .venv/
 .env
 data/report.csv
+data/demo_customers.json
 .vscode/

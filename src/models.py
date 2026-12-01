@@ -13,17 +13,29 @@ class Customer:
         status: str = "pending",
     ) -> None:
         """Initialise un objet Customer en validant ses attributs."""
+        if not isinstance(id, int) or isinstance(id, bool) or id <= 0:
+            raise ValueError(f"Identifiant client invalide : {id}")
         if not name or not name.strip():
             raise ValueError("Le nom du client ne peut pas être vide.")
-        if not email or "@" not in email:
+
+        cleaned_email = email.strip() if email else ""
+        if (
+            not cleaned_email
+            or " " in cleaned_email
+            or "@" not in cleaned_email
+            or "." not in cleaned_email.split("@", 1)[1]
+        ):
             raise ValueError(f"Adresse email invalide : {email}")
+
+        if not message or not message.strip():
+            raise ValueError("Le message du client ne peut pas être vide.")
         if status not in VALID_STATUSES:
             raise ValueError(f"Statut invalide : {status}")
 
         self.id = id
         self.name = name.strip()
-        self.email = email.strip()
-        self.message = message
+        self.email = cleaned_email
+        self.message = message.strip()
         self.status = status
 
     def to_dict(self) -> dict[str, int | str]:
