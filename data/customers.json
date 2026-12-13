@@ -18,13 +18,20 @@
     "name": "Youssef",
     "email": "youssef@example.com",
     "message": "Mon produit est arrivé endommagé.",
-    "status": "pending"
+    "status": "resolved"
   },
   {
     "id": 4,
     "name": "Nadia",
     "email": "nadia@example.com",
     "message": "Problème de facturation.",
+    "status": "resolved"
+  },
+  {
+    "id": 5,
+    "name": "Haitam",
+    "email": "haitam@gmail.com",
+    "message": "commande n'est pas complete",
     "status": "resolved"
   }
 ]

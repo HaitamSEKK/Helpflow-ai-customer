@@ -1,0 +1,173 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException, Query, status
+from fastapi.responses import FileResponse
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if __package__ in (None, "") and str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.agent import AnalysisResult, CustomerIntelligenceAgent
+from src.analytics import AnalyticsReporter
+from src.api.schemas import (
+    AnalysisResultResponse,
+    CustomerCreate,
+    CustomerResponse,
+    HealthResponse,
+    KPIResponse,
+    RAGPassageResponse,
+    RAGReindexResponse,
+    RAGSearchResponse,
+)
+from src.customer_manager import CustomerManager
+from src.rag.retriever import KnowledgeBaseRetriever
+
+DEFAULT_DATA_FILE = PROJECT_ROOT / "data" / "customers.json"
+DEFAULT_KB_DIR = PROJECT_ROOT / "data" / "knowledge_base"
+DEFAULT_REPORT_FILE = PROJECT_ROOT / "data" / "report.csv"
+
+
+def create_app(
+    storage_path: str | Path = DEFAULT_DATA_FILE,
+    kb_dir: str | Path = DEFAULT_KB_DIR,
+    report_path: str | Path = DEFAULT_REPORT_FILE,
+    api_key: str | None = None,
+) -> FastAPI:
+    """Construit et configure l'application FastAPI avec ses dépendances injectables."""
+    application = FastAPI(
+        title="HelpFlow AI Customer API",
+        description="API REST de gestion de tickets clients avec agent IA hybride, RAG et contrôle HITL.",
+        version="1.0.0",
+    )
+
+    retriever = KnowledgeBaseRetriever(kb_dir=kb_dir)
+    manager = CustomerManager(storage_path=storage_path)
+    agent = CustomerIntelligenceAgent(api_key=api_key, retriever=retriever, use_rag=True)
+    reporter = AnalyticsReporter(manager)
+    report_target = Path(report_path)
+
+    application.state.retriever = retriever
+    application.state.manager = manager
+    application.state.agent = agent
+    application.state.reporter = reporter
+    application.state.analyses_by_id: dict[int, AnalysisResult] = {}
+
+    @application.get("/health", response_model=HealthResponse, tags=["Système"])
+    def health_check() -> HealthResponse:
+        return HealthResponse(
+            status="ok",
+            rag_backend=retriever.backend,
+            indexed_chunks=retriever.chunk_count,
+        )
+
+    @application.get("/customers", response_model=list[CustomerResponse], tags=["Tickets"])
+    def list_customers(
+        ticket_status: Literal["pending", "resolved"] | None = Query(
+            default=None,
+            alias="status",
+            description="Filtrer par statut (pending ou resolved)",
+        ),
+    ) -> list[CustomerResponse]:
+        if ticket_status is not None:
+            clients = manager.filter_clients(ticket_status)
+        else:
+            clients = manager.clients
+        return [CustomerResponse.model_validate(c) for c in clients]
+
+    @application.get("/customers/{client_id}", response_model=CustomerResponse, tags=["Tickets"])
+    def get_customer(client_id: int) -> CustomerResponse:
+        client = manager.search_client(client_id)
+        if client is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Client #{client_id} introuvable.",
+            )
+        return CustomerResponse.model_validate(client)
+
+    @application.post(
+        "/customers",
+        response_model=CustomerResponse,
+        status_code=status.HTTP_201_CREATED,
+        tags=["Tickets"],
+    )
+    def create_customer(payload: CustomerCreate) -> CustomerResponse:
+        try:
+            client = manager.add_client(
+                name=payload.name,
+                email=payload.email,
+                message=payload.message,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+        return CustomerResponse.model_validate(client)
+
+    @application.post(
+        "/customers/process",
+        response_model=list[AnalysisResultResponse],
+        tags=["Agent IA & HITL"],
+    )
+    def process_pending_customers() -> list[AnalysisResultResponse]:
+        results = agent.process_pending_tickets(manager)
+        for item in results:
+            application.state.analyses_by_id[item.customer_id] = item
+        return [AnalysisResultResponse.model_validate(item) for item in results]
+
+    @application.patch(
+        "/customers/{client_id}/resolve",
+        response_model=CustomerResponse,
+        tags=["Agent IA & HITL"],
+    )
+    def resolve_customer(client_id: int) -> CustomerResponse:
+        updated = manager.update_status(client_id, "resolved")
+        if not updated:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Client #{client_id} introuvable.",
+            )
+        client = manager.search_client(client_id)
+        return CustomerResponse.model_validate(client)
+
+    @application.get("/analytics/kpis", response_model=KPIResponse, tags=["Analytique"])
+    def get_kpis() -> KPIResponse:
+        analyses = list(application.state.analyses_by_id.values())
+        return KPIResponse(**reporter.compute_kpis(analyses))
+
+    @application.get("/analytics/export", tags=["Analytique"])
+    def export_analytics_csv() -> FileResponse:
+        analyses = list(application.state.analyses_by_id.values())
+        exported = reporter.export_csv(report_target, analyses)
+        return FileResponse(
+            path=exported,
+            media_type="text/csv",
+            filename="report.csv",
+        )
+
+    @application.get("/rag/search", response_model=RAGSearchResponse, tags=["RAG"])
+    def search_knowledge_base(
+        q: str = Query(..., min_length=1, description="Requête utilisateur"),
+        top_k: int = Query(default=3, ge=1, le=10),
+    ) -> RAGSearchResponse:
+        passages = retriever.retrieve(q, top_k=top_k)
+        return RAGSearchResponse(
+            query=q,
+            backend=retriever.backend,
+            indexed_chunks=retriever.chunk_count,
+            passages=[RAGPassageResponse.model_validate(p) for p in passages],
+        )
+
+    @application.post("/rag/reindex", response_model=RAGReindexResponse, tags=["RAG"])
+    def reindex_knowledge_base() -> RAGReindexResponse:
+        count = retriever.index_knowledge_base()
+        return RAGReindexResponse(backend=retriever.backend, indexed_chunks=count)
+
+    return application
+
+
+app = create_app()
