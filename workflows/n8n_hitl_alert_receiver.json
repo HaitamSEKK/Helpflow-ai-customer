@@ -1,0 +1,55 @@
+{
+  "name": "HelpFlow — Récepteur d'Alertes Escalade HITL",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "helpflow-escalation",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-hitl-webhook",
+      "name": "Webhook Escalade HITL",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "alert-summary",
+              "name": "alert_summary",
+              "value": "={{ '[ESCALADE HITL] Ticket #' + $json.body.customer.id + ' (' + $json.body.customer.name + ') - ' + $json.body.analysis.category + ' [' + $json.body.analysis.urgency + ']' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-format-alert",
+      "name": "Formater Alerte Conseiller",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [520, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Escalade HITL": {
+      "main": [
+        [
+          {
+            "node": "Formater Alerte Conseiller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
