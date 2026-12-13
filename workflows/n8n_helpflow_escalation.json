@@ -1,0 +1,124 @@
+{
+  "name": "HelpFlow AI Customer — Escalade HITL & Support",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "helpflow-ticket",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-webhook-in",
+      "name": "Webhook Entrant HelpFlow",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/webhooks/n8n/ticket",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"name\": $json.body.name, \"email\": $json.body.email, \"message\": $json.body.message } }}",
+        "options": {}
+      },
+      "id": "node-http-fastapi",
+      "name": "Analyse IA + RAG (FastAPI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.analysis.requires_escalation }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "node-if-hitl",
+      "name": "Escalade HITL Requise ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"escalated_hitl\", \"priority\": \"HIGH\", \"ticket_id\": $json.customer.id, \"client\": $json.customer.name, \"category\": $json.analysis.category, \"draft_reply\": $json.analysis.suggested_reply, \"rag_sources\": $json.analysis.rag_sources } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "node-respond-hitl",
+      "name": "Alerte Escalade HITL",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [980, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"auto_resolved\", \"ticket_id\": $json.customer.id, \"category\": $json.analysis.category, \"reply\": $json.analysis.suggested_reply, \"rag_sources\": $json.analysis.rag_sources } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-respond-auto",
+      "name": "Réponse Auto-Résolue (RAG)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [980, 400]
+    }
+  ],
+  "connections": {
+    "Webhook Entrant HelpFlow": {
+      "main": [
+        [
+          {
+            "node": "Analyse IA + RAG (FastAPI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyse IA + RAG (FastAPI)": {
+      "main": [
+        [
+          {
+            "node": "Escalade HITL Requise ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalade HITL Requise ?": {
+      "main": [
+        [
+          {
+            "node": "Alerte Escalade HITL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Réponse Auto-Résolue (RAG)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

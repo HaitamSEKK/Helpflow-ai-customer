@@ -1,11 +1,12 @@
 # HelpFlow AI Customer — Support Client & Analytique Décisionnelle
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-blue?logo=python&logoColor=white)
-![Stack](https://img.shields.io/badge/Stack-FastAPI%20%2B%20RAG%20%2B%20Streamlit-brightgreen)
+![Stack](https://img.shields.io/badge/Stack-FastAPI%20%2B%20RAG%20%2B%20Tool%20Calling%20%2B%20Streamlit-brightgreen)
+![Ops](https://img.shields.io/badge/Ops-Docker%20%2B%20n8n%20Webhooks-blue)
 ![Architecture](https://img.shields.io/badge/Architecture-Modular%20OOP%20%2B%20HITL-orange)
 ![Tests](https://img.shields.io/badge/Unit%20Tests-Passing-success)
 
-Système modulaire de gestion, de routage et d'analyse intelligente de tickets clients développé en **Python orienté objet**, avec **API REST FastAPI**, **moteur RAG (Retrieval-Augmented Generation)** sur base documentaire Markdown, et **interface web Streamlit**.
+Système modulaire de gestion, de routage et d'analyse intelligente de tickets clients développé en **Python orienté objet**, combinant **API REST FastAPI**, **moteur RAG** sur base documentaire Markdown, **boucle d'agent Tool Calling**, **automatisation webhook n8n**, **conteneurisation Docker Compose** et **interface web Streamlit**.
 
 Conçu pour allier la puissance d'un **LLM cloud (Groq API)** à la fiabilité d'un **moteur NLP symbolique déterministe** et d'un **ancrage documentaire RAG**, le système automatise le traitement des demandes courantes tout en maintenant un **contrôle humain dans la boucle (*Human-in-the-Loop*)** sur les incidents critiques.
 
@@ -71,6 +72,8 @@ Conçu pour allier la puissance d'un **LLM cloud (Groq API)** à la fiabilité d
 helpflow-ai-customer/
 ├── .vscode/
 │   └── settings.json           # Configuration Pylance (extraPaths -> src)
+├── .streamlit/
+│   └── config.toml             # Thème visuel SaaS de la plateforme Streamlit
 ├── data/
 │   ├── customers.json          # Base de données persistante (sauvegarde atomique)
 │   └── knowledge_base/         # Base documentaire Markdown pour le RAG
@@ -84,13 +87,15 @@ helpflow-ai-customer/
 │   ├── models.py               # Entité Customer et validation des invariants métier
 │   ├── storage.py              # Couche d'accès et sérialisation JSON atomique (os.replace)
 │   ├── customer_manager.py     # Opérations CRUD, filtrage par statut et métriques
-│   ├── agent.py                # Agent IA hybride (LLM Groq + RAG + Fallback NLP + HITL)
+│   ├── tools.py                # Registre d'outils Python exposés au LLM (Tool Calling)
+│   ├── webhook.py              # Diffuseur d'alertes HITL vers webhook n8n
+│   ├── agent.py                # Agent IA hybride (Groq LLM + Tools + RAG + Fallback + HITL)
 │   ├── analytics.py            # Calcul des KPIs et export analytique CSV (UTF-8 BOM)
 │   ├── cli.py                  # Console interactive avec persistance JSON intégrée
 │   ├── main.py                 # Démonstration isolée du pipeline (data/demo_customers.json)
 │   ├── api/
 │   │   ├── schemas.py          # Contrats d'entrée/sortie Pydantic
-│   │   └── routes.py           # Endpoints REST FastAPI + Swagger (/docs)
+│   │   └── routes.py           # Endpoints REST FastAPI, webhooks n8n et Swagger (/docs)
 │   └── rag/
 │       ├── document_loader.py  # Chargement et chunking Markdown par section
 │       ├── embeddings.py       # Embeddings sémantiques locaux déterministes
@@ -100,9 +105,15 @@ helpflow-ai-customer/
 │   ├── test_analytics.py       # Tests unitaires des KPIs et de l'export CSV
 │   ├── test_api.py             # Tests d'intégration des endpoints FastAPI (TestClient)
 │   ├── test_models_and_storage.py # Tests validation Customer, persistance atomique et CRUD
-│   └── test_rag.py             # Tests chunking Markdown, embeddings, RAG et zéro hallucination
+│   ├── test_rag.py             # Tests chunking Markdown, embeddings, RAG et zéro hallucination
+│   └── test_tools_and_webhooks.py # Tests Tool Calling multi-étapes, webhooks et workflow n8n
+├── workflows/
+│   └── n8n_helpflow_escalation.json # Workflow n8n importable (Webhook -> FastAPI -> IF HITL)
+├── .dockerignore
 ├── .env.example
 ├── .gitignore
+├── Dockerfile
+├── docker-compose.yml
 ├── requirements.txt
 └── README.md
 ```
@@ -155,7 +166,15 @@ helpflow-ai-customer/
 
 ## Utilisation
 
-### 1. API REST FastAPI (recommandé pour le mode plateforme)
+### 0. Lancement complet en 1 commande avec Docker Compose (API + Streamlit + n8n)
+```bash
+docker compose up --build
+```
+* **Streamlit UI :** `http://localhost:8501`
+* **API FastAPI & Swagger :** `http://localhost:8000/docs`
+* **n8n Automation :** `http://localhost:5678` *(importer `workflows/n8n_helpflow_escalation.json`)*
+
+### 1. API REST FastAPI (en local sans Docker)
 ```bash
 uvicorn src.api.routes:app --reload
 ```
@@ -204,7 +223,8 @@ python -m unittest discover -s tests -v
 - **Module 4** : Agent IA hybride (Groq LLM + Fallback NLP), garde-fou HITL, API REST **FastAPI + Pydantic** (`src/api/`) et tests.
 - **Module 5** : Console interactive CLI (`cli.py`), reporting KPI & export CSV (`analytics.py`, `test_analytics.py`).
 - **Module 6** : Base documentaire Markdown (`data/knowledge_base/*.md`) et pipeline **RAG** (`src/rag/`, `test_rag.py`).
-- **Module 8 (Interface)** : Application web multi-onglets **Streamlit** (`frontend/app.py`) connectée à l'API FastAPI.
+- **Module 7** : Boucle d'agent **Tool Calling** (`tools.py`), outils contrôlés et garde-fou HITL (`test_tools_and_webhooks.py`).
+- **Module 8** : Interface web **Streamlit** (`frontend/app.py`), automatisation **webhooks & n8n** (`webhook.py`, `workflows/n8n_helpflow_escalation.json`) et conteneurisation **Docker Compose** (`Dockerfile`, `docker-compose.yml`).
 
 ---
 

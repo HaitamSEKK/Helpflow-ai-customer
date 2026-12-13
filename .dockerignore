@@ -1,0 +1,9 @@
+.git
+.venv
+__pycache__
+*.pyc
+.env
+.vscode
+data/demo_customers.json
+data/report.csv
+tests

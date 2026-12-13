@@ -17,6 +17,15 @@ FRENCH_STOPWORDS = frozenset({
 })
 
 
+def _stem_french_token(token: str) -> str:
+    """Normalisation morphologique légère pour regrouper singulier/pluriel et dérivés."""
+    if len(token) > 4 and token.endswith(("es", "ez", "er")):
+        return token[:-2]
+    if len(token) > 3 and token.endswith(("s", "x", "e")):
+        return token[:-1]
+    return token
+
+
 def normalize_for_embedding(text: str) -> str:
     """Normalise un texte (minuscules, suppression des accents NFD, nettoyage ponctuation)."""
     lowered = text.lower()
@@ -47,9 +56,9 @@ def cosine_similarity(vec_a: list[float], vec_b: list[float]) -> float:
 
 
 class LocalSemanticEmbedder:
-    """Générateur d'embeddings locaux déterministes (mots + n-grammes de caractères)."""
+    """Générateur d'embeddings locaux déterministes (mots, racines et n-grammes)."""
 
-    def __init__(self, dimension: int = 384) -> None:
+    def __init__(self, dimension: int = 2048) -> None:
         if dimension <= 0:
             raise ValueError("La dimension des embeddings doit être strictement positive.")
         self.dimension = dimension
@@ -70,20 +79,30 @@ class LocalSemanticEmbedder:
         for token, freq in counts.items():
             tf_weight = 1.0 + math.log(freq)
             idx, sign = _hash_feature(f"w:{token}", self.dimension)
-            vector[idx] += sign * (2.5 * tf_weight)
+            vector[idx] += sign * (3.0 * tf_weight)
+
+            stem = _stem_french_token(token)
+            s_idx, s_sign = _hash_feature(f"s:{stem}", self.dimension)
+            vector[s_idx] += s_sign * (2.2 * tf_weight)
+
+            if len(stem) >= 5:
+                p_idx, p_sign = _hash_feature(f"p:{stem[:5]}", self.dimension)
+                vector[p_idx] += p_sign * (1.2 * tf_weight)
 
             padded = f"<{token}>"
-            for n in (3, 4):
-                if len(padded) >= n:
-                    for i in range(len(padded) - n + 1):
-                        ngram = padded[i : i + n]
-                        n_idx, n_sign = _hash_feature(f"c{n}:{ngram}", self.dimension)
-                        vector[n_idx] += n_sign * (0.5 * tf_weight)
+            if len(padded) >= 4:
+                for i in range(len(padded) - 3):
+                    ngram = padded[i : i + 4]
+                    n_idx, n_sign = _hash_feature(f"c4:{ngram}", self.dimension)
+                    vector[n_idx] += n_sign * (0.35 * tf_weight)
 
-        bigrams = Counter(f"b:{tokens[i]}_{tokens[i + 1]}" for i in range(len(tokens) - 1))
+        bigrams = Counter(
+            f"b:{_stem_french_token(tokens[i])}_{_stem_french_token(tokens[i + 1])}"
+            for i in range(len(tokens) - 1)
+        )
         for bigram, freq in bigrams.items():
             b_idx, b_sign = _hash_feature(bigram, self.dimension)
-            vector[b_idx] += b_sign * (1.5 * (1.0 + math.log(freq)))
+            vector[b_idx] += b_sign * (1.8 * (1.0 + math.log(freq)))
 
         norm = math.sqrt(sum(v * v for v in vector))
         if norm == 0.0:

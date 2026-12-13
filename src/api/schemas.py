@@ -11,6 +11,7 @@ class HealthResponse(BaseModel):
     status: str
     rag_backend: str
     indexed_chunks: int
+    n8n_webhook_configured: bool = False
 
 
 class CustomerCreate(BaseModel):
@@ -34,7 +35,7 @@ class CustomerResponse(BaseModel):
 
 
 class AnalysisResultResponse(BaseModel):
-    """Schéma de sortie de l'analyse produite par l'agent IA + RAG."""
+    """Schéma de sortie de l'analyse produite par l'agent IA + RAG + Tool Calling."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -46,6 +47,16 @@ class AnalysisResultResponse(BaseModel):
     suggested_reply: str
     engine_used: str
     rag_sources: list[str] = Field(default_factory=list)
+    tool_calls_used: list[str] = Field(default_factory=list)
+
+
+class WebhookIngestResponse(BaseModel):
+    """Réponse renvoyée au workflow n8n après création et analyse immédiate d'un ticket."""
+
+    customer: CustomerResponse
+    analysis: AnalysisResultResponse
+    escalation_notified: bool
+    webhook_detail: str
 
 
 class KPIResponse(BaseModel):

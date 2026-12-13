@@ -22,9 +22,11 @@ from src.api.schemas import (
     RAGPassageResponse,
     RAGReindexResponse,
     RAGSearchResponse,
+    WebhookIngestResponse,
 )
 from src.customer_manager import CustomerManager
 from src.rag.retriever import KnowledgeBaseRetriever
+from src.webhook import WebhookNotifier
 
 DEFAULT_DATA_FILE = PROJECT_ROOT / "data" / "customers.json"
 DEFAULT_KB_DIR = PROJECT_ROOT / "data" / "knowledge_base"
@@ -36,24 +38,28 @@ def create_app(
     kb_dir: str | Path = DEFAULT_KB_DIR,
     report_path: str | Path = DEFAULT_REPORT_FILE,
     api_key: str | None = None,
+    webhook_url: str | None = None,
 ) -> FastAPI:
     """Construit et configure l'application FastAPI avec ses dépendances injectables."""
     application = FastAPI(
         title="HelpFlow AI Customer API",
-        description="API REST de gestion de tickets clients avec agent IA hybride, RAG et contrôle HITL.",
-        version="1.0.0",
+        description="API REST de gestion de tickets clients avec agent IA hybride, RAG, Tool Calling et contrôle HITL.",
+        version="1.1.0",
     )
 
     retriever = KnowledgeBaseRetriever(kb_dir=kb_dir)
     manager = CustomerManager(storage_path=storage_path)
     agent = CustomerIntelligenceAgent(api_key=api_key, retriever=retriever, use_rag=True)
+    agent.tool_registry.manager = manager
     reporter = AnalyticsReporter(manager)
+    notifier = WebhookNotifier(webhook_url=webhook_url)
     report_target = Path(report_path)
 
     application.state.retriever = retriever
     application.state.manager = manager
     application.state.agent = agent
     application.state.reporter = reporter
+    application.state.notifier = notifier
     application.state.analyses_by_id: dict[int, AnalysisResult] = {}
 
     @application.get("/health", response_model=HealthResponse, tags=["Système"])
@@ -62,6 +68,7 @@ def create_app(
             status="ok",
             rag_backend=retriever.backend,
             indexed_chunks=retriever.chunk_count,
+            n8n_webhook_configured=notifier.is_configured,
         )
 
     @application.get("/customers", response_model=list[CustomerResponse], tags=["Tickets"])
@@ -117,7 +124,51 @@ def create_app(
         results = agent.process_pending_tickets(manager)
         for item in results:
             application.state.analyses_by_id[item.customer_id] = item
+            if item.requires_escalation:
+                client = manager.search_client(item.customer_id)
+                if client is not None:
+                    notifier.notify_escalation(client, item)
         return [AnalysisResultResponse.model_validate(item) for item in results]
+
+    @application.post(
+        "/webhooks/n8n/ticket",
+        response_model=WebhookIngestResponse,
+        status_code=status.HTTP_201_CREATED,
+        tags=["Webhooks & n8n"],
+    )
+    def ingest_ticket_from_n8n(payload: CustomerCreate) -> WebhookIngestResponse:
+        try:
+            client = manager.add_client(
+                name=payload.name,
+                email=payload.email,
+                message=payload.message,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+        agent.tool_registry.manager = manager
+        analysis = agent.analyze_customer(client)
+        application.state.analyses_by_id[client.id] = analysis
+
+        escalation_notified = False
+        webhook_detail = "Résolution automatique sans escalade."
+        if analysis.requires_escalation:
+            delivery = notifier.notify_escalation(client, analysis)
+            escalation_notified = delivery.sent
+            webhook_detail = delivery.detail
+        else:
+            manager.update_status(client.id, "resolved")
+
+        refreshed = manager.search_client(client.id) or client
+        return WebhookIngestResponse(
+            customer=CustomerResponse.model_validate(refreshed),
+            analysis=AnalysisResultResponse.model_validate(analysis),
+            escalation_notified=escalation_notified,
+            webhook_detail=webhook_detail,
+        )
 
     @application.patch(
         "/customers/{client_id}/resolve",

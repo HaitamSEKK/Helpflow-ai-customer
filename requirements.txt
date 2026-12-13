@@ -3,6 +3,6 @@ uvicorn[standard]>=0.32.0
 pydantic>=2.9.0
 httpx>=0.27.0
 streamlit>=1.40.0
-# Backend vectoriel optionnel (wheels précompilés disponibles jusqu'à Python 3.13 ;
-# sur Python 3.14+, KnowledgeBaseRetriever bascule automatiquement sur memory-cosine).
-chromadb>=0.5.0 ; python_version < "3.14"
+# Backend vectoriel optionnel (décommenter sous Python 3.11-3.13 si ChromaDB est souhaité ;
+# sinon KnowledgeBaseRetriever utilise automatiquement memory-cosine).
+# chromadb>=0.5.0
