@@ -299,7 +299,7 @@ def main() -> None:
             st.subheader("Soumettre une demande client")
             with st.form("create_ticket_form", clear_on_submit=True):
                 name = st.text_input("Nom complet", placeholder="Ex : Sara Bennani")
-                email = st.text_input("Adresse email", placeholder="sara@example.com")
+                email = st.text_input("Adresse email", placeholder="sara@gmail.com")
                 message = st.text_area(
                     "Description du problème",
                     height=130,
@@ -375,7 +375,20 @@ def main() -> None:
         if customers is not None:
             if customers:
                 for ticket in customers:
-                    _render_ticket_card(ticket)
+                    t_col, del_col = st.columns([5.2, 1])
+                    with t_col:
+                        _render_ticket_card(ticket)
+                    with del_col:
+                        st.write("")
+                        if st.button("Supprimer", key=f"delete_{ticket['id']}", use_container_width=True):
+                            deleted = _safe_json("DELETE", api_url, f"/customers/{ticket['id']}")
+                            if deleted:
+                                st.session_state["last_analyses"] = [
+                                    a for a in st.session_state["last_analyses"]
+                                    if a["customer_id"] != ticket["id"]
+                                ]
+                                st.success(f"Ticket #{ticket['id']} supprimé.")
+                                st.rerun()
             else:
                 st.info("Aucun ticket correspondant à ce filtre.")
 
@@ -472,7 +485,7 @@ def main() -> None:
             with sc1:
                 sim_name = st.text_input("Nom client (n8n)", value="Karim")
             with sc2:
-                sim_email = st.text_input("Email client (n8n)", value="karim@example.com")
+                sim_email = st.text_input("Email client (n8n)", value="karim@gmail.com")
             sim_msg = st.text_input(
                 "Message entrant",
                 value="Urgent : double prélèvement détecté sur ma commande !",

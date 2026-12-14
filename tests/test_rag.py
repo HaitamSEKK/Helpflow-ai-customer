@@ -65,7 +65,7 @@ class TestRAGPipeline(unittest.TestCase):
     def test_agent_injects_rag_context_into_llm_prompt(self) -> None:
         retriever = KnowledgeBaseRetriever(kb_dir=KB_DIR)
         agent = CustomerIntelligenceAgent(api_key="fake-key", retriever=retriever)
-        customer = Customer(1, "Ahmed", "ahmed@example.com", "Mon colis a plus de 5 jours de retard.")
+        customer = Customer(1, "Ahmed", "ahmed@gmail.com", "Mon colis a plus de 5 jours de retard.")
 
         captured_prompts: list[str] = []
 

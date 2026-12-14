@@ -35,7 +35,7 @@ class TestCustomerIntelligenceAgent(unittest.TestCase):
         self.tmp_dir.cleanup()
 
     def test_high_urgency_triggers_hitl_escalation(self) -> None:
-        self.manager.add_client("Youssef", "youssef@example.com", "Produit arrivé endommagé.")
+        self.manager.add_client("Youssef", "youssef@gmail.com", "Produit arrivé endommagé.")
         results = self.agent.process_pending_tickets(self.manager)
 
         self.assertEqual(len(results), 1)
@@ -45,7 +45,7 @@ class TestCustomerIntelligenceAgent(unittest.TestCase):
         self.assertEqual(self.manager.filter_clients("pending")[0].id, 1)
 
     def test_standard_ticket_auto_resolves_and_persists(self) -> None:
-        self.manager.add_client("Nadia", "nadia@example.com", "Problème de facturation.")
+        self.manager.add_client("Nadia", "nadia@gmail.com", "Problème de facturation.")
         results = self.agent.process_pending_tickets(self.manager)
 
         self.assertEqual(len(results), 1)
@@ -58,7 +58,7 @@ class TestCustomerIntelligenceAgent(unittest.TestCase):
     def test_weighted_scoring_prioritizes_stronger_category_signal(self) -> None:
         self.manager.add_client(
             "Karim",
-            "karim@example.com",
+            "karim@gmail.com",
             "Il y a un double prélèvement sur mon paiement malgré le suivi.",
         )
         results = self.agent.process_pending_tickets(self.manager)
@@ -68,7 +68,7 @@ class TestCustomerIntelligenceAgent(unittest.TestCase):
 
     def test_llm_network_error_falls_back_to_rules(self) -> None:
         llm_agent = CustomerIntelligenceAgent(api_key="fake-key")
-        self.manager.add_client("Sara", "sara@example.com", "Je veux annuler et demander un remboursement.")
+        self.manager.add_client("Sara", "sara@gmail.com", "Je veux annuler et demander un remboursement.")
 
         with patch("src.agent.urllib.request.urlopen", side_effect=urllib.error.URLError("timeout")):
             results = llm_agent.process_pending_tickets(self.manager)
@@ -78,7 +78,7 @@ class TestCustomerIntelligenceAgent(unittest.TestCase):
 
     def test_invalid_llm_urgency_triggers_safe_fallback(self) -> None:
         llm_agent = CustomerIntelligenceAgent(api_key="fake-key")
-        self.manager.add_client("Youssef", "youssef@example.com", "Mon colis est cassé et urgent.")
+        self.manager.add_client("Youssef", "youssef@gmail.com", "Mon colis est cassé et urgent.")
 
         invalid_payload = {
             "choices": [
@@ -104,7 +104,7 @@ class TestCustomerIntelligenceAgent(unittest.TestCase):
 
     def test_valid_llm_high_urgency_adds_escalation_prefix(self) -> None:
         llm_agent = CustomerIntelligenceAgent(api_key="fake-key")
-        self.manager.add_client("Youssef", "youssef@example.com", "Produit cassé.")
+        self.manager.add_client("Youssef", "youssef@gmail.com", "Produit cassé.")
 
         valid_payload = {
             "choices": [

@@ -18,6 +18,7 @@ class TestFastAPIRoutes(unittest.TestCase):
             kb_dir=KB_DIR,
             report_path=base / "report.csv",
             api_key="",
+            verify_email_dns=False,
         )
         self.client = TestClient(self.app)
 
@@ -46,11 +47,17 @@ class TestFastAPIRoutes(unittest.TestCase):
         )
         self.assertEqual(invalid_email.status_code, 400)
 
+        blocked_domain = self.client.post(
+            "/customers",
+            json={"name": "Ali", "email": "ali@example.com", "message": "Test"},
+        )
+        self.assertEqual(blocked_domain.status_code, 400)
+
         c1 = self.client.post(
             "/customers",
             json={
                 "name": "Youssef",
-                "email": "youssef@example.com",
+                "email": "youssef@gmail.com",
                 "message": "Mon colis est arrivé endommagé et cassé.",
             },
         )
@@ -59,7 +66,7 @@ class TestFastAPIRoutes(unittest.TestCase):
             "/customers",
             json={
                 "name": "Ahmed",
-                "email": "ahmed@example.com",
+                "email": "ahmed@outlook.com",
                 "message": "Où en est la livraison de mon colis ?",
             },
         )
@@ -95,6 +102,12 @@ class TestFastAPIRoutes(unittest.TestCase):
         self.assertEqual(export.status_code, 200)
         self.assertIn("text/csv", export.headers["content-type"])
         self.assertIn("Youssef", export.text)
+
+        deleted = self.client.delete("/customers/2")
+        self.assertEqual(deleted.status_code, 200)
+        self.assertTrue(deleted.json()["deleted"])
+        self.assertEqual(self.client.get("/customers/2").status_code, 404)
+        self.assertEqual(self.client.delete("/customers/999").status_code, 404)
 
 
 if __name__ == "__main__":

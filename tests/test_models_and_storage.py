@@ -1,10 +1,12 @@
 import json
+import socket
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from src.customer_manager import CustomerManager
-from src.models import Customer
+from src.models import Customer, verify_email_domain_dns
 from src.storage import load_customers, save_customers
 
 
@@ -18,17 +20,29 @@ class TestModelsAndStorage(unittest.TestCase):
 
     def test_customer_validation_rejects_invalid_inputs(self) -> None:
         with self.assertRaises(ValueError):
-            Customer(id=0, name="Ahmed", email="ahmed@example.com", message="Test")
+            Customer(id=0, name="Ahmed", email="ahmed@gmail.com", message="Test")
         with self.assertRaises(ValueError):
-            Customer(id=1, name="   ", email="ahmed@example.com", message="Test")
+            Customer(id=1, name="   ", email="ahmed@gmail.com", message="Test")
         with self.assertRaises(ValueError):
             Customer(id=1, name="Ahmed", email="invalid-email", message="Test")
         with self.assertRaises(ValueError):
             Customer(id=1, name="Ahmed", email="ahmed@missingdot", message="Test")
         with self.assertRaises(ValueError):
-            Customer(id=1, name="Ahmed", email="ahmed@example.com", message="   ")
+            Customer(id=1, name="Ahmed", email="ahmed@example.com", message="Test")
         with self.assertRaises(ValueError):
-            Customer(id=1, name="Ahmed", email="ahmed@example.com", message="Test", status="unknown")
+            Customer(id=1, name="Ahmed", email="sara@exmple.com", message="Test")
+        with self.assertRaises(ValueError):
+            Customer(id=1, name="Ahmed", email="ahmed@gmail.com", message="   ")
+        with self.assertRaises(ValueError):
+            Customer(id=1, name="Ahmed", email="ahmed@gmail.com", message="Test", status="unknown")
+
+    def test_verify_email_domain_dns(self) -> None:
+        with patch("src.models.socket.getaddrinfo", side_effect=socket.gaierror("NXDOMAIN")):
+            with self.assertRaises(ValueError):
+                verify_email_domain_dns("user@domaine-introuvable-xyz.com")
+
+        with patch("src.models.socket.getaddrinfo", return_value=[]):
+            verify_email_domain_dns("user@gmail.com")
 
     def test_storage_handles_missing_empty_and_corrupted_json(self) -> None:
         missing = self.base_path / "missing.json"
@@ -47,7 +61,7 @@ class TestModelsAndStorage(unittest.TestCase):
         json_path = self.base_path / "customers.json"
         manager = CustomerManager(storage_path=json_path)
 
-        c1 = manager.add_client("Ahmed", "ahmed@example.com", "Suivi colis ?")
+        c1 = manager.add_client("Ahmed", "ahmed@gmail.com", "Suivi colis ?")
         self.assertEqual(c1.id, 1)
         self.assertIsNotNone(manager.search_client(1))
         self.assertIsNone(manager.search_client(99))

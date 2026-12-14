@@ -16,10 +16,10 @@ def main() -> None:
         DEMO_DATA_FILE.unlink()
 
     manager = CustomerManager(storage_path=DEMO_DATA_FILE)
-    manager.add_client("Ahmed", "ahmed@example.com", "Bonjour, où en est ma livraison ?")
-    manager.add_client("Sara", "sara@example.com", "Je souhaite un remboursement.")
-    manager.add_client("Youssef", "youssef@example.com", "Mon produit est arrivé endommagé.")
-    manager.add_client("Nadia", "nadia@example.com", "Problème de facturation.")
+    manager.add_client("Ahmed", "ahmed@gmail.com", "Bonjour, où en est ma livraison ?")
+    manager.add_client("Sara", "sara@gmail.com", "Je souhaite un remboursement.")
+    manager.add_client("Youssef", "youssef@outlook.com", "Mon produit est arrivé endommagé.")
+    manager.add_client("Nadia", "nadia@gmail.com", "Problème de facturation.")
 
     # Ahmed et Sara ont déjà été traités précédemment
     manager.update_status(1, "resolved")

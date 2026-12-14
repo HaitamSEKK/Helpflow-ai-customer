@@ -39,6 +39,7 @@ def create_app(
     report_path: str | Path = DEFAULT_REPORT_FILE,
     api_key: str | None = None,
     webhook_url: str | None = None,
+    verify_email_dns: bool = True,
 ) -> FastAPI:
     """Construit et configure l'application FastAPI avec ses dépendances injectables."""
     application = FastAPI(
@@ -79,6 +80,7 @@ def create_app(
             description="Filtrer par statut (pending ou resolved)",
         ),
     ) -> list[CustomerResponse]:
+        manager.reload()
         if ticket_status is not None:
             clients = manager.filter_clients(ticket_status)
         else:
@@ -87,6 +89,7 @@ def create_app(
 
     @application.get("/customers/{client_id}", response_model=CustomerResponse, tags=["Tickets"])
     def get_customer(client_id: int) -> CustomerResponse:
+        manager.reload()
         client = manager.search_client(client_id)
         if client is None:
             raise HTTPException(
@@ -94,6 +97,18 @@ def create_app(
                 detail=f"Client #{client_id} introuvable.",
             )
         return CustomerResponse.model_validate(client)
+
+    @application.delete("/customers/{client_id}", tags=["Tickets"])
+    def delete_customer(client_id: int) -> dict[str, int | bool]:
+        manager.reload()
+        deleted = manager.delete_client(client_id)
+        if not deleted:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Client #{client_id} introuvable.",
+            )
+        application.state.analyses_by_id.pop(client_id, None)
+        return {"deleted": True, "customer_id": client_id}
 
     @application.post(
         "/customers",
@@ -107,6 +122,7 @@ def create_app(
                 name=payload.name,
                 email=payload.email,
                 message=payload.message,
+                verify_dns=verify_email_dns,
             )
         except ValueError as exc:
             raise HTTPException(
@@ -142,6 +158,7 @@ def create_app(
                 name=payload.name,
                 email=payload.email,
                 message=payload.message,
+                verify_dns=verify_email_dns,
             )
         except ValueError as exc:
             raise HTTPException(
@@ -187,6 +204,7 @@ def create_app(
 
     @application.get("/analytics/kpis", response_model=KPIResponse, tags=["Analytique"])
     def get_kpis() -> KPIResponse:
+        manager.reload()
         analyses = list(application.state.analyses_by_id.values())
         return KPIResponse(**reporter.compute_kpis(analyses))
 

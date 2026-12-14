@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from src.models import VALID_STATUSES, Customer
+from src.models import VALID_STATUSES, Customer, verify_email_domain_dns
 from src.storage import load_customers, save_customers
 
 
@@ -41,7 +41,13 @@ class CustomerManager:
                 return client
         return None
 
-    def add_client(self, name: str, email: str, message: str) -> Customer:
+    def add_client(
+        self,
+        name: str,
+        email: str,
+        message: str,
+        verify_dns: bool = False,
+    ) -> Customer:
         """Crée un nouveau client, l'ajoute à la liste, sauvegarde et le retourne."""
         new_id = max((c.id for c in self.clients), default=0) + 1
         new_client = Customer(
@@ -51,6 +57,8 @@ class CustomerManager:
             message=message,
             status="pending",
         )
+        if verify_dns:
+            verify_email_domain_dns(new_client.email)
         self.clients.append(new_client)
         self._save()
         return new_client
@@ -67,6 +75,20 @@ class CustomerManager:
         if client is None:
             return False
         client.status = new_status
+        self._save()
+        return True
+
+    def reload(self) -> None:
+        """Recharge la liste des clients depuis le disque si storage_path est configuré."""
+        if self.storage_path is not None:
+            self.clients = load_customers(self.storage_path)
+
+    def delete_client(self, client_id: int) -> bool:
+        """Supprime un client par son identifiant, sauvegarde et retourne True/False."""
+        client = self.search_client(client_id)
+        if client is None:
+            return False
+        self.clients.remove(client)
         self._save()
         return True
 

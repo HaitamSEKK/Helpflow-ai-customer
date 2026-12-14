@@ -41,7 +41,7 @@ class TestToolsAndWebhooks(unittest.TestCase):
         self.tmp_dir = TemporaryDirectory()
         self.base = Path(self.tmp_dir.name)
         self.manager = CustomerManager(storage_path=self.base / "customers.json")
-        self.manager.add_client("Youssef", "youssef@example.com", "Produit cassé à l'arrivée.")
+        self.manager.add_client("Youssef", "youssef@gmail.com", "Produit cassé à l'arrivée.")
         self.retriever = KnowledgeBaseRetriever(kb_dir=KB_DIR)
 
     def tearDown(self) -> None:
@@ -132,7 +132,7 @@ class TestToolsAndWebhooks(unittest.TestCase):
         self.assertIn("refund_policy.md", result.rag_sources)
 
     def test_webhook_notifier_behavior_and_resilience(self) -> None:
-        customer = Customer(1, "Youssef", "youssef@example.com", "Article cassé")
+        customer = Customer(1, "Youssef", "youssef@gmail.com", "Article cassé")
         analysis = AnalysisResult(
             customer_id=1,
             category="produit_endommage",
@@ -169,6 +169,7 @@ class TestToolsAndWebhooks(unittest.TestCase):
             report_path=self.base / "report.csv",
             api_key="",
             webhook_url="http://n8n:5678/webhook/helpflow-escalation",
+            verify_email_dns=False,
         )
         client = TestClient(app)
 
@@ -177,7 +178,7 @@ class TestToolsAndWebhooks(unittest.TestCase):
                 "/webhooks/n8n/ticket",
                 json={
                     "name": "Karim",
-                    "email": "karim@example.com",
+                    "email": "karim@gmail.com",
                     "message": "Urgent : double prélèvement constaté sur ma carte.",
                 },
             )
@@ -191,7 +192,7 @@ class TestToolsAndWebhooks(unittest.TestCase):
             "/webhooks/n8n/ticket",
             json={
                 "name": "Sara",
-                "email": "sara@example.com",
+                "email": "sara@outlook.com",
                 "message": "Je souhaite suivre la livraison de mon colis.",
             },
         )

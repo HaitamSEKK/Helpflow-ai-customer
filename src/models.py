@@ -1,4 +1,31 @@
+import re
+import socket
+
 VALID_STATUSES = {"pending", "resolved"}
+
+EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
+BLOCKED_EMAIL_DOMAINS = frozenset({
+    "example.com",
+    "example.org",
+    "example.net",
+    "test.com",
+    "fake.com",
+    "invalid.com",
+    "exmple.com",
+    "localhost",
+    "mailinator.com",
+    "yopmail.com",
+    "tempmail.com",
+})
+
+
+def verify_email_domain_dns(email: str) -> None:
+    """Vérifie via DNS que le domaine de l'adresse email existe réellement."""
+    domain = email.strip().lower().split("@", 1)[-1]
+    try:
+        socket.getaddrinfo(domain, None)
+    except OSError as exc:
+        raise ValueError(f"Domaine email introuvable ou non vérifié : {domain}") from exc
 
 
 class Customer:
@@ -18,14 +45,15 @@ class Customer:
         if not name or not name.strip():
             raise ValueError("Le nom du client ne peut pas être vide.")
 
-        cleaned_email = email.strip() if email else ""
-        if (
-            not cleaned_email
-            or " " in cleaned_email
-            or "@" not in cleaned_email
-            or "." not in cleaned_email.split("@", 1)[1]
-        ):
+        cleaned_email = email.strip().lower() if email else ""
+        if not EMAIL_REGEX.match(cleaned_email):
             raise ValueError(f"Adresse email invalide : {email}")
+
+        domain = cleaned_email.split("@", 1)[1]
+        if domain in BLOCKED_EMAIL_DOMAINS:
+            raise ValueError(
+                f"Domaine email non autorisé ({domain}) : veuillez saisir une adresse réelle."
+            )
 
         if not message or not message.strip():
             raise ValueError("Le message du client ne peut pas être vide.")

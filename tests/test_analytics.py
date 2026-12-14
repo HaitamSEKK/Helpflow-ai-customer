@@ -23,12 +23,12 @@ class TestAnalyticsReporter(unittest.TestCase):
     def test_kpis_and_csv_export(self) -> None:
         self.manager.add_client(
             name="Youssef",
-            email="youssef@example.com",
+            email="youssef@gmail.com",
             message="Produit arrivé cassé et endommagé.",
         )
         self.manager.add_client(
             name="Nadia",
-            email="nadia@example.com",
+            email="nadia@gmail.com",
             message="Question sur ma facture.",
         )
 

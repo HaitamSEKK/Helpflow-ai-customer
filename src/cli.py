@@ -57,7 +57,12 @@ class CustomerSupportCLI:
         email = input("Email du client : ").strip()
         message = input("Description du problème : ").strip()
         try:
-            client = self.manager.add_client(name=name, email=email, message=message)
+            client = self.manager.add_client(
+                name=name,
+                email=email,
+                message=message,
+                verify_dns=True,
+            )
             print(f"Ticket #{client.id} créé avec succès pour {client.name} (statut: {client.status}).")
         except ValueError as exc:
             print(f"Erreur de validation : {exc}")
